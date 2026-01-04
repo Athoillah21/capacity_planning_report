@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Capacity Planning Report - PostgreSQL</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pg-blue: #336791;
+            --pg-blue-light: #5a9fd4;
+            --pg-blue-dark: #264653;
+            --transition: 0.3s ease;
+        }
+
+        [data-theme="light"] {
+            --bg: #f5f7fa;
+            --bg-alt: #ffffff;
+            --surface: #ffffff;
+            --border: #e1e5eb;
+            --text: #1a202c;
+            --text-muted: #718096;
+            --card-shadow: 0 2px 8px rgba(51, 103, 145, 0.08);
+            --hover-shadow: 0 8px 24px rgba(51, 103, 145, 0.12);
+        }
+
+        [data-theme="dark"] {
+            --bg: #0d1117;
+            --bg-alt: #161b22;
+            --surface: #1c2128;
+            --border: #30363d;
+            --text: #e6edf3;
+            --text-muted: #8b949e;
+            --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            --hover-shadow: 0 8px 24px rgba(51, 103, 145, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 32px;
+            transition: background var(--transition), color var(--transition);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .bg-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.12;
+            animation: orb-float 25s ease-in-out infinite;
+        }
+
+        .bg-orb-1 {
+            width: 400px;
+            height: 400px;
+            background: var(--pg-blue);
+            top: -100px;
+            right: -100px;
+        }
+
+        .bg-orb-2 {
+            width: 300px;
+            height: 300px;
+            background: var(--pg-blue-light);
+            bottom: -80px;
+            left: -80px;
+            animation-delay: -12s;
+        }
+
+        @keyframes orb-float {
+
+            0%,
+            100% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            33% {
+                transform: translate(20px, -20px) scale(1.1);
+            }
+
+            66% {
+                transform: translate(-15px, 15px) scale(0.95);
+            }
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            transition: all var(--transition);
+        }
+
+        .card:hover {
+            box-shadow: var(--hover-shadow);
+        }
+
+        .header {
+            padding: 24px 28px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header-left h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .pg-logo {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--pg-blue), var(--pg-blue-dark));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            color: white;
+            font-size: 12px;
+        }
+
+        .header-left p {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 4px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .header-badge {
+            background: linear-gradient(135deg, var(--pg-blue), var(--pg-blue-light));
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .theme-toggle {
+            display: flex;
+            align-items: center;
+            background: var(--bg-alt);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 4px;
+        }
+
+        .theme-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .theme-btn.active {
+            background: var(--pg-blue);
+            color: white;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            padding: 18px;
+            text-align: center;
+            transition: transform var(--transition);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--pg-blue);
+            margin-top: 4px;
+        }
+
+        .server-card {
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .server-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-alt);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .status-dot::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            animation: pulse-ring 2s ease-out infinite;
+        }
+
+        .status-dot.ok {
+            background: #2ea043;
+        }
+
+        .status-dot.ok::after {
+            border: 2px solid #2ea043;
+        }
+
+        .status-dot.warning {
+            background: #d29922;
+        }
+
+        .status-dot.warning::after {
+            border: 2px solid #d29922;
+        }
+
+        .status-dot.critical {
+            background: #f85149;
+        }
+
+        .status-dot.critical::after {
+            border: 2px solid #f85149;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(1);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(2.5);
+                opacity: 0;
+            }
+        }
+
+        .server-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .server-body {
+            padding: 20px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .metric-card {
+            background: var(--bg-alt);
+            border-radius: 10px;
+            padding: 18px;
+            border: 1px solid var(--border);
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .metric-title {
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .badge {
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge.ok {
+            background: rgba(46, 160, 67, 0.15);
+            color: #2ea043;
+        }
+
+        .badge.warning {
+            background: rgba(210, 153, 34, 0.15);
+            color: #d29922;
+        }
+
+        .badge.critical {
+            background: rgba(248, 81, 73, 0.15);
+            color: #f85149;
+        }
+
+        .metric-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin: 6px 0 12px;
+        }
+
+        .metric-value.ok {
+            color: #2ea043;
+        }
+
+        .metric-value.warning {
+            color: #d29922;
+        }
+
+        .metric-value.critical {
+            color: #f85149;
+        }
+
+        .metric-stats {
+            display: flex;
+            gap: 20px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+        }
+
+        .metric-stat-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+        }
+
+        .metric-stat-value {
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .chart-wrapper {
+            margin-top: 14px;
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 14px;
+        }
+
+        .chart {
+            width: 100%;
+            height: auto;
+        }
+
+        .chart-grid {
+            stroke: var(--border);
+            stroke-width: 1;
+        }
+
+        .chart-axis {
+            stroke: var(--text-muted);
+            stroke-width: 1;
+            opacity: 0.3;
+        }
+
+        .chart-label {
+            fill: var(--text-muted);
+            font-size: 9px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .chart-line {
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* Expand Button for Table Only */
+        .expand-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            margin-top: 14px;
+            padding: 8px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .expand-btn:hover {
+            background: var(--border);
+            color: var(--text);
+        }
+
+        .expand-btn .arrow {
+            transition: transform var(--transition);
+            font-size: 0.7rem;
+        }
+
+        .expand-btn.expanded .arrow {
+            transform: rotate(180deg);
+        }
+
+        .table-details {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.3s ease;
+            opacity: 0;
+            margin-top: 0;
+        }
+
+        .table-details.show {
+            max-height: 300px;
+            opacity: 1;
+            margin-top: 12px;
+        }
+
+        .table-wrapper {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .table-wrapper::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: var(--pg-blue);
+            border-radius: 2px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        th,
+        td {
+            padding: 10px 12px;
+            text-align: left;
+        }
+
+        th {
+            background: var(--bg-alt);
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            position: sticky;
+            top: 0;
+        }
+
+        tr {
+            border-bottom: 1px solid var(--border);
+        }
+
+        tr:hover {
+            background: var(--bg-alt);
+        }
+
+        .num {
+            text-align: right;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .ok {
+            color: #2ea043;
+        }
+
+        .warning {
+            color: #d29922;
+        }
+
+        .critical {
+            color: #f85149;
+        }
+
+        .disk-section {
+            margin-top: 16px;
+        }
+
+        .disk-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            position: relative;
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .progress-fill.ok {
+            background: linear-gradient(90deg, #238636, #2ea043);
+        }
+
+        .progress-fill.warning {
+            background: linear-gradient(90deg, #9e6a03, #d29922);
+        }
+
+        .progress-fill.critical {
+            background: linear-gradient(90deg, #da3633, #f85149);
+        }
+
+        code {
+            background: var(--bg-alt);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: var(--pg-blue-light);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            margin-top: 12px;
+        }
+
+        .footer a {
+            color: var(--pg-blue);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 16px;
+            }
+
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-animation">
+        <div class="bg-orb bg-orb-1"></div>
+        <div class="bg-orb bg-orb-2"></div>
+    </div>
+
+    <div class="container">
+
+        <div class="header card">
+            <div class="header-left">
+                <h1>
+                    <div class="pg-logo">PG</div> Capacity Planning Report
+                </h1>
+                <p>PostgreSQL Infrastructure Monitoring</p>
+            </div>
+            <div class="header-right">
+                <div class="theme-toggle">
+                    <button class="theme-btn" data-theme="light" onclick="setTheme('light')">Light</button>
+                    <button class="theme-btn active" data-theme="dark" onclick="setTheme('dark')">Dark</button>
+                </div>
+                <div class="header-badge">Last 7 Days</div>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card card">
+                <div class="stat-label">Period</div>
+                <div class="stat-value">7 Days</div>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-label">Servers</div>
+                <div class="stat-value">3</div>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-label">Updated</div>
+                <div class="stat-value">20:25</div>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-label">Status</div>
+                <div class="stat-value">Active</div>
+            </div>
+        </div>
+
+        <!-- Server 1 -->
+        <div class="server-card card">
+            <div class="server-header">
+                <span class="status-dot ok"></span>
+                <span class="server-name">db-server-02.example.com</span>
+            </div>
+            <div class="server-body">
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <span class="metric-title">CPU Usage</span>
+                            <span class="badge ok">Healthy</span>
+                        </div>
+                        <div class="metric-value ok">32.45%</div>
+                        <div class="metric-stats">
+                            <div>
+                                <div class="metric-stat-label">Peak</div>
+                                <div class="metric-stat-value">58.20%</div>
+                            </div>
+                            <div>
+                                <div class="metric-stat-label">Trend</div>
+                                <div class="metric-stat-value">Stable</div>
+                            </div>
+                        </div>
+                        <!-- Chart always visible -->
+                        <div class="chart-wrapper">
+                            <svg viewBox="0 0 500 180" class="chart">
+                                <defs>
+                                    <linearGradient id="grad-cpu1" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#336791;stop-opacity:0.3" />
+                                        <stop offset="100%" style="stop-color:#336791;stop-opacity:0" />
+                                    </linearGradient>
+                                </defs>
+                                <line class="chart-grid" x1="50" y1="20" x2="460" y2="20" />
+                                <line class="chart-grid" x1="50" y1="50" x2="460" y2="50" />
+                                <line class="chart-grid" x1="50" y1="80" x2="460" y2="80" />
+                                <line class="chart-grid" x1="50" y1="110" x2="460" y2="110" />
+                                <line class="chart-grid" x1="50" y1="140" x2="460" y2="140" />
+                                <text class="chart-label" x="45" y="24" text-anchor="end">100%</text><text
+                                    class="chart-label" x="45" y="54" text-anchor="end">75%</text><text
+                                    class="chart-label" x="45" y="84" text-anchor="end">50%</text><text
+                                    class="chart-label" x="45" y="114" text-anchor="end">25%</text><text
+                                    class="chart-label" x="45" y="144" text-anchor="end">0%</text>
+                                <text class="chart-label" x="80" y="160" text-anchor="middle">12/29</text><text
+                                    class="chart-label" x="145" y="160" text-anchor="middle">12/30</text><text
+                                    class="chart-label" x="210" y="160" text-anchor="middle">12/31</text><text
+                                    class="chart-label" x="275" y="160" text-anchor="middle">01/01</text><text
+                                    class="chart-label" x="340" y="160" text-anchor="middle">01/02</text><text
+                                    class="chart-label" x="405" y="160" text-anchor="middle">01/03</text><text
+                                    class="chart-label" x="450" y="160" text-anchor="middle">01/04</text>
+                                <polygon fill="url(#grad-cpu1)"
+                                    points="80,140 80,106 145,100 210,102 275,91 340,100 405,97 450,93 450,140" />
+                                <polyline class="chart-line" stroke="#336791"
+                                    points="80,106 145,100 210,102 275,91 340,100 405,97 450,93" />
+                                <circle cx="80" cy="106" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="145" cy="100" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="210" cy="102" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="275" cy="91" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="340" cy="100" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="405" cy="97" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="450" cy="93" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                            </svg>
+                        </div>
+                        <!-- Expandable table only -->
+                        <button class="expand-btn" onclick="toggleTable(this)">
+                            <span>Show Data Table</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div class="table-details">
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th class="num">Average</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>2025-12-29</td>
+                                            <td class="num ok">28.45%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-30</td>
+                                            <td class="num ok">35.20%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-31</td>
+                                            <td class="num ok">31.80%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-01</td>
+                                            <td class="num ok">42.15%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-02</td>
+                                            <td class="num ok">33.60%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-03</td>
+                                            <td class="num ok">35.90%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-04</td>
+                                            <td class="num ok">40.05%</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Memory Usage</span>
+                            <span class="badge ok">Healthy</span>
+                        </div>
+                        <div class="metric-value ok">54.80%</div>
+                        <div class="metric-stats">
+                            <div>
+                                <div class="metric-stat-label">Peak</div>
+                                <div class="metric-stat-value">68.50%</div>
+                            </div>
+                            <div>
+                                <div class="metric-stat-label">Trend</div>
+                                <div class="metric-stat-value">Increasing</div>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <svg viewBox="0 0 500 180" class="chart">
+                                <defs>
+                                    <linearGradient id="grad-mem1" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#336791;stop-opacity:0.3" />
+                                        <stop offset="100%" style="stop-color:#336791;stop-opacity:0" />
+                                    </linearGradient>
+                                </defs>
+                                <line class="chart-grid" x1="50" y1="20" x2="460" y2="20" />
+                                <line class="chart-grid" x1="50" y1="50" x2="460" y2="50" />
+                                <line class="chart-grid" x1="50" y1="80" x2="460" y2="80" />
+                                <line class="chart-grid" x1="50" y1="110" x2="460" y2="110" />
+                                <line class="chart-grid" x1="50" y1="140" x2="460" y2="140" />
+                                <text class="chart-label" x="45" y="24" text-anchor="end">100%</text><text
+                                    class="chart-label" x="45" y="54" text-anchor="end">75%</text><text
+                                    class="chart-label" x="45" y="84" text-anchor="end">50%</text><text
+                                    class="chart-label" x="45" y="114" text-anchor="end">25%</text><text
+                                    class="chart-label" x="45" y="144" text-anchor="end">0%</text>
+                                <text class="chart-label" x="80" y="160" text-anchor="middle">12/29</text><text
+                                    class="chart-label" x="145" y="160" text-anchor="middle">12/30</text><text
+                                    class="chart-label" x="210" y="160" text-anchor="middle">12/31</text><text
+                                    class="chart-label" x="275" y="160" text-anchor="middle">01/01</text><text
+                                    class="chart-label" x="340" y="160" text-anchor="middle">01/02</text><text
+                                    class="chart-label" x="405" y="160" text-anchor="middle">01/03</text><text
+                                    class="chart-label" x="450" y="160" text-anchor="middle">01/04</text>
+                                <polygon fill="url(#grad-mem1)"
+                                    points="80,140 80,82 145,78 210,75 275,73 340,71 405,69 450,70 450,140" />
+                                <polyline class="chart-line" stroke="#336791"
+                                    points="80,82 145,78 210,75 275,73 340,71 405,69 450,70" />
+                                <circle cx="80" cy="82" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="145" cy="78" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="210" cy="75" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="275" cy="73" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="340" cy="71" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="405" cy="69" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="450" cy="70" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                            </svg>
+                        </div>
+                        <button class="expand-btn" onclick="toggleTable(this)">
+                            <span>Show Data Table</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div class="table-details">
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th class="num">Average</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>2025-12-29</td>
+                                            <td class="num ok">48.20%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-30</td>
+                                            <td class="num ok">51.35%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-31</td>
+                                            <td class="num ok">53.80%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-01</td>
+                                            <td class="num ok">55.60%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-02</td>
+                                            <td class="num ok">57.45%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-03</td>
+                                            <td class="num ok">59.20%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-04</td>
+                                            <td class="num ok">58.00%</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="disk-section">
+                    <div class="disk-title">Storage</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Mount Point</th>
+                                <th class="num">Capacity</th>
+                                <th class="num">Used</th>
+                                <th class="num">Usage</th>
+                                <th style="width:140px">Utilization</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>/data/postgresql</code></td>
+                                <td class="num">500 GB</td>
+                                <td class="num">285 GB</td>
+                                <td class="num ok">57.10%</td>
+                                <td>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill ok" style="width:57.1%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>/data/backup</code></td>
+                                <td class="num">1000 GB</td>
+                                <td class="num">420 GB</td>
+                                <td class="num ok">42.08%</td>
+                                <td>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill ok" style="width:42.08%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Server 2 - Warning -->
+        <div class="server-card card">
+            <div class="server-header">
+                <span class="status-dot warning"></span>
+                <span class="server-name">db-server-01.example.com</span>
+            </div>
+            <div class="server-body">
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <span class="metric-title">CPU Usage</span>
+                            <span class="badge warning">Warning</span>
+                        </div>
+                        <div class="metric-value warning">72.35%</div>
+                        <div class="metric-stats">
+                            <div>
+                                <div class="metric-stat-label">Peak</div>
+                                <div class="metric-stat-value">89.40%</div>
+                            </div>
+                            <div>
+                                <div class="metric-stat-label">Trend</div>
+                                <div class="metric-stat-value">Increasing</div>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <svg viewBox="0 0 500 180" class="chart">
+                                <defs>
+                                    <linearGradient id="grad-cpu2" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#336791;stop-opacity:0.3" />
+                                        <stop offset="100%" style="stop-color:#336791;stop-opacity:0" />
+                                    </linearGradient>
+                                </defs>
+                                <line class="chart-grid" x1="50" y1="20" x2="460" y2="20" />
+                                <line class="chart-grid" x1="50" y1="50" x2="460" y2="50" />
+                                <line class="chart-grid" x1="50" y1="80" x2="460" y2="80" />
+                                <line class="chart-grid" x1="50" y1="110" x2="460" y2="110" />
+                                <line class="chart-grid" x1="50" y1="140" x2="460" y2="140" />
+                                <text class="chart-label" x="45" y="24" text-anchor="end">100%</text><text
+                                    class="chart-label" x="45" y="54" text-anchor="end">75%</text><text
+                                    class="chart-label" x="45" y="84" text-anchor="end">50%</text><text
+                                    class="chart-label" x="45" y="114" text-anchor="end">25%</text><text
+                                    class="chart-label" x="45" y="144" text-anchor="end">0%</text>
+                                <polygon fill="url(#grad-cpu2)"
+                                    points="80,140 80,68 145,61 210,56 275,52 340,48 405,45 450,43 450,140" />
+                                <polyline class="chart-line" stroke="#336791"
+                                    points="80,68 145,61 210,56 275,52 340,48 405,45 450,43" />
+                                <circle cx="80" cy="68" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="450" cy="43" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                            </svg>
+                        </div>
+                        <button class="expand-btn" onclick="toggleTable(this)">
+                            <span>Show Data Table</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div class="table-details">
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th class="num">Average</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>2025-12-29</td>
+                                            <td class="num ok">58.20%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-30</td>
+                                            <td class="num ok">63.40%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-31</td>
+                                            <td class="num ok">68.10%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-01</td>
+                                            <td class="num warning">71.50%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-02</td>
+                                            <td class="num warning">75.20%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-03</td>
+                                            <td class="num warning">78.90%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-04</td>
+                                            <td class="num warning">80.15%</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Memory Usage</span>
+                            <span class="badge warning">Warning</span>
+                        </div>
+                        <div class="metric-value warning">78.60%</div>
+                        <div class="metric-stats">
+                            <div>
+                                <div class="metric-stat-label">Peak</div>
+                                <div class="metric-stat-value">92.30%</div>
+                            </div>
+                            <div>
+                                <div class="metric-stat-label">Trend</div>
+                                <div class="metric-stat-value">Stable</div>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <svg viewBox="0 0 500 180" class="chart">
+                                <defs>
+                                    <linearGradient id="grad-mem2" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#336791;stop-opacity:0.3" />
+                                        <stop offset="100%" style="stop-color:#336791;stop-opacity:0" />
+                                    </linearGradient>
+                                </defs>
+                                <line class="chart-grid" x1="50" y1="20" x2="460" y2="20" />
+                                <line class="chart-grid" x1="50" y1="50" x2="460" y2="50" />
+                                <line class="chart-grid" x1="50" y1="80" x2="460" y2="80" />
+                                <line class="chart-grid" x1="50" y1="110" x2="460" y2="110" />
+                                <line class="chart-grid" x1="50" y1="140" x2="460" y2="140" />
+                                <text class="chart-label" x="45" y="24" text-anchor="end">100%</text><text
+                                    class="chart-label" x="45" y="54" text-anchor="end">75%</text><text
+                                    class="chart-label" x="45" y="84" text-anchor="end">50%</text><text
+                                    class="chart-label" x="45" y="114" text-anchor="end">25%</text><text
+                                    class="chart-label" x="45" y="144" text-anchor="end">0%</text>
+                                <polygon fill="url(#grad-mem2)"
+                                    points="80,140 80,46 145,45 210,42 275,43 340,41 405,43 450,43 450,140" />
+                                <polyline class="chart-line" stroke="#336791"
+                                    points="80,46 145,45 210,42 275,43 340,41 405,43 450,43" />
+                                <circle cx="80" cy="46" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                                <circle cx="450" cy="43" r="3" fill="var(--bg)" stroke="#336791" stroke-width="2" />
+                            </svg>
+                        </div>
+                        <button class="expand-btn" onclick="toggleTable(this)">
+                            <span>Show Data Table</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div class="table-details">
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th class="num">Average</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>2025-12-29</td>
+                                            <td class="num warning">76.80%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-30</td>
+                                            <td class="num warning">77.50%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2025-12-31</td>
+                                            <td class="num warning">79.20%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-01</td>
+                                            <td class="num warning">78.40%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-02</td>
+                                            <td class="num warning">80.10%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-03</td>
+                                            <td class="num warning">78.60%</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2026-01-04</td>
+                                            <td class="num warning">79.50%</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="disk-section">
+                    <div class="disk-title">Storage</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Mount Point</th>
+                                <th class="num">Capacity</th>
+                                <th class="num">Used</th>
+                                <th class="num">Usage</th>
+                                <th style="width:140px">Utilization</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>/data/postgresql</code></td>
+                                <td class="num">500 GB</td>
+                                <td class="num">425 GB</td>
+                                <td class="num warning">85.10%</td>
+                                <td>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill warning" style="width:85.1%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>/data/backup</code></td>
+                                <td class="num">1000 GB</td>
+                                <td class="num">910 GB</td>
+                                <td class="num critical">91.08%</td>
+                                <td>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill critical" style="width:91.08%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <a href="#">PostgreSQL</a> Capacity Planning v6.0 | Generated: 2026-01-04 20:25:00
+        </div>
+
+    </div>
+
+    <script>
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.theme === theme);
+            });
+        }
+
+        function toggleTable(btn) {
+            const details = btn.nextElementSibling;
+            details.classList.toggle('show');
+            btn.classList.toggle('expanded');
+            const isExpanded = details.classList.contains('show');
+            btn.querySelector('span:first-child').textContent = isExpanded ? 'Hide Data Table' : 'Show Data Table';
+        }
+
+        // Load saved theme
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        setTheme(savedTheme);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PEM Capacity Planning - Telkom Indonesia</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --telkom-red: #e11d48;
+            --telkom-red-dark: #be123c;
+            --telkom-red-light: #fb7185;
+            --telkom-blue: #0ea5e9;
+            --telkom-blue-dark: #0284c7;
+            --bg-gradient: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 25%, #16213e 50%, #1a1a2e 75%, #0f0f23 100%);
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --grid: rgba(148, 163, 184, 0.15);
+            --ok: #22c55e;
+            --warning: #fbbf24;
+            --critical: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            padding: 30px;
+        }
+
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.4;
+            z-index: -1;
+            animation: float 20s ease-in-out infinite;
+        }
+
+        body::before {
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--telkom-red) 0%, transparent 70%);
+            top: -200px;
+            right: -200px;
+        }
+
+        body::after {
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, var(--telkom-blue) 0%, transparent 70%);
+            bottom: -150px;
+            left: -150px;
+            animation-delay: -10s;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            33% {
+                transform: translate(30px, -30px) scale(1.05);
+            }
+
+            66% {
+                transform: translate(-20px, 20px) scale(0.95);
+            }
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px rgba(225, 29, 72, 0.15);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 40px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffffff 0%, var(--telkom-red-light) 50%, var(--telkom-red) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1em;
+            margin-top: 8px;
+        }
+
+        .preview-banner {
+            background: linear-gradient(135deg, var(--telkom-red), var(--telkom-red-dark));
+            color: white;
+            text-align: center;
+            padding: 12px;
+            font-weight: 700;
+            border-radius: 16px;
+            margin-bottom: 24px;
+        }
+
+        .server {
+            padding: 32px;
+            margin-bottom: 32px;
+            position: relative;
+        }
+
+        .server::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 32px;
+            bottom: 32px;
+            width: 4px;
+            background: linear-gradient(to bottom, var(--telkom-red), var(--telkom-blue));
+            border-radius: 2px;
+        }
+
+        .server-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 28px;
+            padding-left: 16px;
+        }
+
+        .server-status {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+        }
+
+        .server-status.ok {
+            background: var(--ok);
+            box-shadow: 0 0 12px var(--ok);
+        }
+
+        .server-status.warning {
+            background: var(--warning);
+            box-shadow: 0 0 12px var(--warning);
+        }
+
+        .server-status.critical {
+            background: var(--critical);
+            box-shadow: 0 0 12px var(--critical);
+        }
+
+        .server-name {
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        .metric-card {
+            background: rgba(15, 15, 35, 0.6);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .metric-title {
+            font-weight: 700;
+            font-size: 1.1em;
+        }
+
+        .metric-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.7em;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .metric-badge.ok {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--ok);
+            border: 1px solid var(--ok);
+        }
+
+        .metric-badge.warning {
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--warning);
+            border: 1px solid var(--warning);
+        }
+
+        .metric-badge.critical {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--critical);
+            border: 1px solid var(--critical);
+        }
+
+        .metric-value {
+            font-size: 3em;
+            font-weight: 800;
+            margin: 12px 0;
+        }
+
+        .metric-value.ok {
+            color: var(--ok);
+        }
+
+        .metric-value.warning {
+            color: var(--warning);
+        }
+
+        .metric-value.critical {
+            color: var(--critical);
+        }
+
+        .metric-stats {
+            display: flex;
+            gap: 24px;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--grid);
+        }
+
+        .stat-label {
+            font-size: 0.7em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 1.1em;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+
+        .chart-container {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 16px;
+        }
+
+        .chart-grid {
+            stroke: var(--grid);
+            stroke-width: 1;
+        }
+
+        .chart-axis {
+            stroke: rgba(148, 163, 184, 0.4);
+            stroke-width: 1;
+        }
+
+        .chart-label {
+            fill: var(--text-muted);
+            font-size: 11px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .chart-line {
+            fill: none;
+            stroke-width: 3;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .chart-dot {
+            stroke-width: 2;
+        }
+
+        .chart-area {
+            opacity: 0.15;
+        }
+
+        .disk-section {
+            margin-top: 24px;
+            background: rgba(15, 15, 35, 0.6);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .disk-header {
+            font-size: 1.1em;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+
+        th,
+        td {
+            padding: 12px 16px;
+            text-align: left;
+        }
+
+        th {
+            background: rgba(225, 29, 72, 0.1);
+            color: var(--telkom-red-light);
+            font-weight: 700;
+            font-size: 0.75em;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--telkom-red);
+        }
+
+        tr {
+            border-bottom: 1px solid var(--grid);
+        }
+
+        .num {
+            text-align: right;
+            font-family: 'Consolas', monospace;
+            font-weight: 600;
+        }
+
+        code {
+            background: rgba(225, 29, 72, 0.1);
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: var(--telkom-red-light);
+        }
+
+        .status-ok {
+            color: var(--ok);
+        }
+
+        .status-warning {
+            color: var(--warning);
+            font-weight: 700;
+        }
+
+        .status-critical {
+            color: var(--critical);
+            font-weight: 800;
+        }
+
+        .progress-bar {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 5px;
+        }
+
+        .progress-fill.ok {
+            background: linear-gradient(90deg, #16a34a, #22c55e);
+        }
+
+        .progress-fill.warning {
+            background: linear-gradient(90deg, #d97706, #f59e0b);
+        }
+
+        .progress-fill.critical {
+            background: linear-gradient(90deg, #dc2626, #ef4444);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 30px;
+            color: var(--text-muted);
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <div class="preview-banner">🔴 SAMPLE PREVIEW - Telkom Indonesia Theme with Chart Axis Labels</div>
+
+        <div class="header glass-card">
+            <h1>📊 Capacity Planning Dashboard</h1>
+            <p class="subtitle">Database Infrastructure Monitoring • Last 7 Days • Generated: 2026-01-04 18:45:00 WIB
+            </p>
+        </div>
+
+        <!-- Server 1 - Healthy -->
+        <div class="server glass-card">
+            <div class="server-header">
+                <span class="server-status ok"></span>
+                <span class="server-name">db-server-01.example.com</span>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-title">🖥️ CPU Load</span>
+                        <span class="metric-badge ok">OK</span>
+                    </div>
+                    <div class="metric-value ok">32.45%</div>
+                    <div class="metric-stats">
+                        <div class="stat">
+                            <div class="stat-label">Peak</div>
+                            <div class="stat-value">58.20%</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value">➡️ Stable</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+                            <!-- Grid Lines -->
+                            <line class="chart-grid" x1="50" y1="20" x2="480" y2="20" />
+                            <line class="chart-grid" x1="50" y1="55" x2="480" y2="55" />
+                            <line class="chart-grid" x1="50" y1="90" x2="480" y2="90" />
+                            <line class="chart-grid" x1="50" y1="125" x2="480" y2="125" />
+                            <line class="chart-grid" x1="50" y1="160" x2="480" y2="160" />
+                            <!-- Axes -->
+                            <line class="chart-axis" x1="50" y1="20" x2="50" y2="160" />
+                            <line class="chart-axis" x1="50" y1="160" x2="480" y2="160" />
+                            <!-- Y-Axis Labels (Percentage) -->
+                            <text class="chart-label" x="45" y="24" text-anchor="end">100%</text>
+                            <text class="chart-label" x="45" y="59" text-anchor="end">75%</text>
+                            <text class="chart-label" x="45" y="94" text-anchor="end">50%</text>
+                            <text class="chart-label" x="45" y="129" text-anchor="end">25%</text>
+                            <text class="chart-label" x="45" y="164" text-anchor="end">0%</text>
+                            <!-- X-Axis Labels (Dates) -->
+                            <text class="chart-label" x="80" y="180" text-anchor="middle">12/29</text>
+                            <text class="chart-label" x="145" y="180" text-anchor="middle">12/30</text>
+                            <text class="chart-label" x="210" y="180" text-anchor="middle">12/31</text>
+                            <text class="chart-label" x="275" y="180" text-anchor="middle">01/01</text>
+                            <text class="chart-label" x="340" y="180" text-anchor="middle">01/02</text>
+                            <text class="chart-label" x="405" y="180" text-anchor="middle">01/03</text>
+                            <text class="chart-label" x="460" y="180" text-anchor="middle">01/04</text>
+                            <!-- Area Fill -->
+                            <polygon class="chart-area" fill="#e11d48"
+                                points="80,160 80,120 145,113 210,115 275,101 340,113 405,110 460,104 460,160" />
+                            <!-- Data Line: 28.45, 35.20, 31.80, 42.15, 33.60, 35.90, 40.05 -->
+                            <polyline class="chart-line" stroke="#e11d48"
+                                points="80,120 145,113 210,115 275,101 340,113 405,110 460,104" />
+                            <!-- Data Points -->
+                            <circle class="chart-dot" cx="80" cy="120" r="5" fill="#0f0f23" stroke="#e11d48" />
+                            <circle class="chart-dot" cx="145" cy="113" r="5" fill="#0f0f23" stroke="#e11d48" />
+                            <circle class="chart-dot" cx="210" cy="115" r="5" fill="#0f0f23" stroke="#e11d48" />
+                            <circle class="chart-dot" cx="275" cy="101" r="5" fill="#0f0f23" stroke="#e11d48" />
+                            <circle class="chart-dot" cx="340" cy="113" r="5" fill="#0f0f23" stroke="#e11d48" />
+                            <circle class="chart-dot" cx="405" cy="110" r="5" fill="#0f0f23" stroke="#e11d48" />
+                            <circle class="chart-dot" cx="460" cy="104" r="5" fill="#0f0f23" stroke="#e11d48" />
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-title">💾 Memory</span>
+                        <span class="metric-badge ok">OK</span>
+                    </div>
+                    <div class="metric-value ok">54.80%</div>
+                    <div class="metric-stats">
+                        <div class="stat">
+                            <div class="stat-label">Peak</div>
+                            <div class="stat-value">68.50%</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value">📈 Increasing</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+                            <line class="chart-grid" x1="50" y1="20" x2="480" y2="20" />
+                            <line class="chart-grid" x1="50" y1="55" x2="480" y2="55" />
+                            <line class="chart-grid" x1="50" y1="90" x2="480" y2="90" />
+                            <line class="chart-grid" x1="50" y1="125" x2="480" y2="125" />
+                            <line class="chart-grid" x1="50" y1="160" x2="480" y2="160" />
+                            <line class="chart-axis" x1="50" y1="20" x2="50" y2="160" />
+                            <line class="chart-axis" x1="50" y1="160" x2="480" y2="160" />
+                            <text class="chart-label" x="45" y="24" text-anchor="end">100%</text>
+                            <text class="chart-label" x="45" y="59" text-anchor="end">75%</text>
+                            <text class="chart-label" x="45" y="94" text-anchor="end">50%</text>
+                            <text class="chart-label" x="45" y="129" text-anchor="end">25%</text>
+                            <text class="chart-label" x="45" y="164" text-anchor="end">0%</text>
+                            <text class="chart-label" x="80" y="180" text-anchor="middle">12/29</text>
+                            <text class="chart-label" x="145" y="180" text-anchor="middle">12/30</text>
+                            <text class="chart-label" x="210" y="180" text-anchor="middle">12/31</text>
+                            <text class="chart-label" x="275" y="180" text-anchor="middle">01/01</text>
+                            <text class="chart-label" x="340" y="180" text-anchor="middle">01/02</text>
+                            <text class="chart-label" x="405" y="180" text-anchor="middle">01/03</text>
+                            <text class="chart-label" x="460" y="180" text-anchor="middle">01/04</text>
+                            <polygon class="chart-area" fill="#0ea5e9"
+                                points="80,160 80,93 145,88 210,85 275,82 340,80 405,77 460,79 460,160" />
+                            <!-- Memory: 48.20, 51.35, 53.80, 55.60, 57.45, 59.20, 58.00 -->
+                            <polyline class="chart-line" stroke="#0ea5e9"
+                                points="80,93 145,88 210,85 275,82 340,80 405,77 460,79" />
+                            <circle class="chart-dot" cx="80" cy="93" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                            <circle class="chart-dot" cx="145" cy="88" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                            <circle class="chart-dot" cx="210" cy="85" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                            <circle class="chart-dot" cx="275" cy="82" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                            <circle class="chart-dot" cx="340" cy="80" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                            <circle class="chart-dot" cx="405" cy="77" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                            <circle class="chart-dot" cx="460" cy="79" r="5" fill="#0f0f23" stroke="#0ea5e9" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="disk-section">
+                <div class="disk-header">💿 Disk Storage</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mount Point</th>
+                            <th class="num">Capacity</th>
+                            <th class="num">Used</th>
+                            <th class="num">%</th>
+                            <th style="width:200px">Utilization</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>/data/postgresql</code></td>
+                            <td class="num">500.00 GB</td>
+                            <td class="num">285.50 GB</td>
+                            <td class="num status-ok">57.10%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill ok" style="width:57.1%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>/data/backup</code></td>
+                            <td class="num">1000.00 GB</td>
+                            <td class="num">420.80 GB</td>
+                            <td class="num status-ok">42.08%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill ok" style="width:42.08%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Server 2 - Warning -->
+        <div class="server glass-card">
+            <div class="server-header">
+                <span class="server-status warning"></span>
+                <span class="server-name">db-server-02.example.com</span>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-title">🖥️ CPU Load</span>
+                        <span class="metric-badge warning">WARNING</span>
+                    </div>
+                    <div class="metric-value warning">72.35%</div>
+                    <div class="metric-stats">
+                        <div class="stat">
+                            <div class="stat-label">Peak</div>
+                            <div class="stat-value">89.40%</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value">📈 Increasing</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+                            <line class="chart-grid" x1="50" y1="20" x2="480" y2="20" />
+                            <line class="chart-grid" x1="50" y1="55" x2="480" y2="55" />
+                            <line class="chart-grid" x1="50" y1="90" x2="480" y2="90" />
+                            <line class="chart-grid" x1="50" y1="125" x2="480" y2="125" />
+                            <line class="chart-grid" x1="50" y1="160" x2="480" y2="160" />
+                            <line class="chart-axis" x1="50" y1="20" x2="50" y2="160" />
+                            <line class="chart-axis" x1="50" y1="160" x2="480" y2="160" />
+                            <text class="chart-label" x="45" y="24" text-anchor="end">100%</text>
+                            <text class="chart-label" x="45" y="59" text-anchor="end">75%</text>
+                            <text class="chart-label" x="45" y="94" text-anchor="end">50%</text>
+                            <text class="chart-label" x="45" y="129" text-anchor="end">25%</text>
+                            <text class="chart-label" x="45" y="164" text-anchor="end">0%</text>
+                            <text class="chart-label" x="80" y="180" text-anchor="middle">12/29</text>
+                            <text class="chart-label" x="145" y="180" text-anchor="middle">12/30</text>
+                            <text class="chart-label" x="210" y="180" text-anchor="middle">12/31</text>
+                            <text class="chart-label" x="275" y="180" text-anchor="middle">01/01</text>
+                            <text class="chart-label" x="340" y="180" text-anchor="middle">01/02</text>
+                            <text class="chart-label" x="405" y="180" text-anchor="middle">01/03</text>
+                            <text class="chart-label" x="460" y="180" text-anchor="middle">01/04</text>
+                            <polygon class="chart-area" fill="#fbbf24"
+                                points="80,160 80,78 145,69 210,64 275,59 340,54 405,50 460,48 460,160" />
+                            <!-- CPU: 58.45, 65.20, 68.80, 72.15, 75.60, 78.90, 80.05 -->
+                            <polyline class="chart-line" stroke="#fbbf24"
+                                points="80,78 145,69 210,64 275,59 340,54 405,50 460,48" />
+                            <circle class="chart-dot" cx="80" cy="78" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="145" cy="69" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="210" cy="64" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="275" cy="59" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="340" cy="54" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="405" cy="50" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="460" cy="48" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-title">💾 Memory</span>
+                        <span class="metric-badge warning">WARNING</span>
+                    </div>
+                    <div class="metric-value warning">78.60%</div>
+                    <div class="metric-stats">
+                        <div class="stat">
+                            <div class="stat-label">Peak</div>
+                            <div class="stat-value">92.30%</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value">➡️ Stable</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+                            <line class="chart-grid" x1="50" y1="20" x2="480" y2="20" />
+                            <line class="chart-grid" x1="50" y1="55" x2="480" y2="55" />
+                            <line class="chart-grid" x1="50" y1="90" x2="480" y2="90" />
+                            <line class="chart-grid" x1="50" y1="125" x2="480" y2="125" />
+                            <line class="chart-grid" x1="50" y1="160" x2="480" y2="160" />
+                            <line class="chart-axis" x1="50" y1="20" x2="50" y2="160" />
+                            <line class="chart-axis" x1="50" y1="160" x2="480" y2="160" />
+                            <text class="chart-label" x="45" y="24" text-anchor="end">100%</text>
+                            <text class="chart-label" x="45" y="59" text-anchor="end">75%</text>
+                            <text class="chart-label" x="45" y="94" text-anchor="end">50%</text>
+                            <text class="chart-label" x="45" y="129" text-anchor="end">25%</text>
+                            <text class="chart-label" x="45" y="164" text-anchor="end">0%</text>
+                            <text class="chart-label" x="80" y="180" text-anchor="middle">12/29</text>
+                            <text class="chart-label" x="145" y="180" text-anchor="middle">12/30</text>
+                            <text class="chart-label" x="210" y="180" text-anchor="middle">12/31</text>
+                            <text class="chart-label" x="275" y="180" text-anchor="middle">01/01</text>
+                            <text class="chart-label" x="340" y="180" text-anchor="middle">01/02</text>
+                            <text class="chart-label" x="405" y="180" text-anchor="middle">01/03</text>
+                            <text class="chart-label" x="460" y="180" text-anchor="middle">01/04</text>
+                            <polygon class="chart-area" fill="#fbbf24"
+                                points="80,160 80,53 145,52 210,48 275,50 340,47 405,49 460,50 460,160" />
+                            <!-- Memory: 76.20, 77.35, 79.80, 78.60, 80.45, 79.20, 78.50 -->
+                            <polyline class="chart-line" stroke="#fbbf24"
+                                points="80,53 145,52 210,48 275,50 340,47 405,49 460,50" />
+                            <circle class="chart-dot" cx="80" cy="53" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="145" cy="52" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="210" cy="48" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="275" cy="50" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="340" cy="47" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="405" cy="49" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                            <circle class="chart-dot" cx="460" cy="50" r="5" fill="#0f0f23" stroke="#fbbf24" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="disk-section">
+                <div class="disk-header">💿 Disk Storage</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mount Point</th>
+                            <th class="num">Capacity</th>
+                            <th class="num">Used</th>
+                            <th class="num">%</th>
+                            <th style="width:200px">Utilization</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>/data/postgresql</code></td>
+                            <td class="num">500.00 GB</td>
+                            <td class="num">425.50 GB</td>
+                            <td class="num status-warning">85.10%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill warning" style="width:85.1%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>/data/backup</code></td>
+                            <td class="num">1000.00 GB</td>
+                            <td class="num">910.80 GB</td>
+                            <td class="num status-critical">91.08%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill critical" style="width:91.08%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Server 3 - Critical -->
+        <div class="server glass-card">
+            <div class="server-header">
+                <span class="server-status critical"></span>
+                <span class="server-name">db-server-03.example.com</span>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-title">🖥️ CPU Load</span>
+                        <span class="metric-badge critical">CRITICAL</span>
+                    </div>
+                    <div class="metric-value critical">88.75%</div>
+                    <div class="metric-stats">
+                        <div class="stat">
+                            <div class="stat-label">Peak</div>
+                            <div class="stat-value">98.60%</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value">📈 Increasing</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+                            <line class="chart-grid" x1="50" y1="20" x2="480" y2="20" />
+                            <line class="chart-grid" x1="50" y1="55" x2="480" y2="55" />
+                            <line class="chart-grid" x1="50" y1="90" x2="480" y2="90" />
+                            <line class="chart-grid" x1="50" y1="125" x2="480" y2="125" />
+                            <line class="chart-grid" x1="50" y1="160" x2="480" y2="160" />
+                            <line class="chart-axis" x1="50" y1="20" x2="50" y2="160" />
+                            <line class="chart-axis" x1="50" y1="160" x2="480" y2="160" />
+                            <text class="chart-label" x="45" y="24" text-anchor="end">100%</text>
+                            <text class="chart-label" x="45" y="59" text-anchor="end">75%</text>
+                            <text class="chart-label" x="45" y="94" text-anchor="end">50%</text>
+                            <text class="chart-label" x="45" y="129" text-anchor="end">25%</text>
+                            <text class="chart-label" x="45" y="164" text-anchor="end">0%</text>
+                            <text class="chart-label" x="80" y="180" text-anchor="middle">12/29</text>
+                            <text class="chart-label" x="145" y="180" text-anchor="middle">12/30</text>
+                            <text class="chart-label" x="210" y="180" text-anchor="middle">12/31</text>
+                            <text class="chart-label" x="275" y="180" text-anchor="middle">01/01</text>
+                            <text class="chart-label" x="340" y="180" text-anchor="middle">01/02</text>
+                            <text class="chart-label" x="405" y="180" text-anchor="middle">01/03</text>
+                            <text class="chart-label" x="460" y="180" text-anchor="middle">01/04</text>
+                            <polygon class="chart-area" fill="#ef4444"
+                                points="80,160 80,54 145,50 210,44 275,40 340,35 405,30 460,27 460,160" />
+                            <!-- CPU: 75.45, 78.20, 82.80, 86.15, 89.60, 92.90, 95.05 -->
+                            <polyline class="chart-line" stroke="#ef4444"
+                                points="80,54 145,50 210,44 275,40 340,35 405,30 460,27" />
+                            <circle class="chart-dot" cx="80" cy="54" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="145" cy="50" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="210" cy="44" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="275" cy="40" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="340" cy="35" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="405" cy="30" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="460" cy="27" r="5" fill="#0f0f23" stroke="#ef4444" />
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-title">💾 Memory</span>
+                        <span class="metric-badge critical">CRITICAL</span>
+                    </div>
+                    <div class="metric-value critical">92.40%</div>
+                    <div class="metric-stats">
+                        <div class="stat">
+                            <div class="stat-label">Peak</div>
+                            <div class="stat-value">98.80%</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value">📈 Increasing</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg width="100%" height="200" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+                            <line class="chart-grid" x1="50" y1="20" x2="480" y2="20" />
+                            <line class="chart-grid" x1="50" y1="55" x2="480" y2="55" />
+                            <line class="chart-grid" x1="50" y1="90" x2="480" y2="90" />
+                            <line class="chart-grid" x1="50" y1="125" x2="480" y2="125" />
+                            <line class="chart-grid" x1="50" y1="160" x2="480" y2="160" />
+                            <line class="chart-axis" x1="50" y1="20" x2="50" y2="160" />
+                            <line class="chart-axis" x1="50" y1="160" x2="480" y2="160" />
+                            <text class="chart-label" x="45" y="24" text-anchor="end">100%</text>
+                            <text class="chart-label" x="45" y="59" text-anchor="end">75%</text>
+                            <text class="chart-label" x="45" y="94" text-anchor="end">50%</text>
+                            <text class="chart-label" x="45" y="129" text-anchor="end">25%</text>
+                            <text class="chart-label" x="45" y="164" text-anchor="end">0%</text>
+                            <text class="chart-label" x="80" y="180" text-anchor="middle">12/29</text>
+                            <text class="chart-label" x="145" y="180" text-anchor="middle">12/30</text>
+                            <text class="chart-label" x="210" y="180" text-anchor="middle">12/31</text>
+                            <text class="chart-label" x="275" y="180" text-anchor="middle">01/01</text>
+                            <text class="chart-label" x="340" y="180" text-anchor="middle">01/02</text>
+                            <text class="chart-label" x="405" y="180" text-anchor="middle">01/03</text>
+                            <text class="chart-label" x="460" y="180" text-anchor="middle">01/04</text>
+                            <polygon class="chart-area" fill="#ef4444"
+                                points="80,160 80,41 145,36 210,33 275,31 340,29 405,27 460,30 460,160" />
+                            <!-- Memory: 85.20, 88.35, 90.80, 91.60, 93.45, 95.20, 92.40 -->
+                            <polyline class="chart-line" stroke="#ef4444"
+                                points="80,41 145,36 210,33 275,31 340,29 405,27 460,30" />
+                            <circle class="chart-dot" cx="80" cy="41" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="145" cy="36" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="210" cy="33" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="275" cy="31" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="340" cy="29" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="405" cy="27" r="5" fill="#0f0f23" stroke="#ef4444" />
+                            <circle class="chart-dot" cx="460" cy="30" r="5" fill="#0f0f23" stroke="#ef4444" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="disk-section">
+                <div class="disk-header">💿 Disk Storage</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mount Point</th>
+                            <th class="num">Capacity</th>
+                            <th class="num">Used</th>
+                            <th class="num">%</th>
+                            <th style="width:200px">Utilization</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>/data/postgresql</code></td>
+                            <td class="num">500.00 GB</td>
+                            <td class="num">485.50 GB</td>
+                            <td class="num status-critical">97.10%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill critical" style="width:97.1%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>/data/backup</code></td>
+                            <td class="num">1000.00 GB</td>
+                            <td class="num">650.80 GB</td>
+                            <td class="num status-ok">65.08%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill ok" style="width:65.08%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer">🔴 Powered by PEM Capacity Planning v4.0 • Telkom Indonesia Theme</div>
+
+    </div>
+</body>
+
+</html>
